@@ -102,6 +102,23 @@ class SplitPlanTest {
         assertEquals(0.320f, right, 0.001f)
     }
 
+    /** Shift z x c v b | n m æ å Backspace, twelve wide under rows of ten, narrows its own keys and no others. */
+    @Test
+    fun `a row too long for the grid fills its halves and leaves the others alone`() {
+        fun row(labels: String) = labels.split(" ").map { Key(it) }
+        val long = listOf(Key("⇧", action = KeyAction.Shift, width = 1.5f)) + row("z x c v b n m æ å") +
+            Key("⌫", action = KeyAction.Delete, width = 1.5f)
+        val top = row("q w e r t y u i o p")
+        val fixed = FixedHalves.of(hands.copy(leftWidthDp = 240, rightWidthDp = 240), 1000f, listOf(top, long), 10f)
+        val plan = SplitPlan(gapPercent = 50, splitSpacebar = true, cut = SplitCut.HANDS, fixed = fixed)
+        for (each in listOf(top, long)) {
+            val (left, gap, right) = plan.shares(each, weight = 10f)
+            assertEquals(0.240f, left, 0.001f)
+            assertEquals(0.520f, gap, 0.001f)
+            assertEquals(0.240f, right, 0.001f)
+        }
+    }
+
     /** ?123 is ten wide on the letters' grid, and its keys stay the letters' size. */
     @Test
     fun `the symbols keep the letters' key width`() {

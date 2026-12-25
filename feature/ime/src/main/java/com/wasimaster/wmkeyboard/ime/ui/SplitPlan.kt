@@ -62,7 +62,11 @@ internal data class SplitPlan(
      * [fixed] widths its keys take the whole of their half.
      */
     fun cutRow(row: List<Key>, gridWeight: Float, fills: Boolean = false): SplitRow =
-        if (fixed == null) cutByShare(row, gridWeight) else cutToWidth(fixed, row, gridWeight, fills)
+        if (fixed == null) {
+            cutByShare(row, gridWeight)
+        } else {
+            cutToWidth(fixed, row, gridWeight, fills || row.overflows(gridWeight))
+        }
 
     /**
      * The halves at [FixedHalves]' widths. The weights still add up to
@@ -169,6 +173,7 @@ internal data class FixedHalves(
             var leftUnits = 0f
             var rightUnits = 0f
             for (row in rows) {
+                if (row.overflows(gridWeight)) continue
                 val (left, right) = splitKeys(row, settings.cut)
                 if (right.isEmpty()) continue
                 val pad = sidePadFor(row, gridWeight).coerceAtLeast(0f)
@@ -188,6 +193,14 @@ internal data class FixedHalves(
 private const val MinSpaceUnits = 1f
 
 private fun List<Key>.weight(): Float = sumOf { it.width.toDouble() }.toFloat()
+
+/**
+ * Whether this row has more keys than the grid has room for, as a bottom letter
+ * row with æ and å between Shift and Backspace has. It is squeezed onto the
+ * board in one piece too, so it has no pitch to share, and must not set one:
+ * every other row would end short of the gap for it.
+ */
+private fun List<Key>.overflows(gridWeight: Float): Boolean = weight() > gridWeight + 0.01f
 
 /** This half's width with the spacebar at [cutIndex], if it is one, at its narrowest: it takes what room there is. */
 private fun List<Key>.leastWeight(cutIndex: Int): Float {
