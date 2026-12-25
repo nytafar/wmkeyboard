@@ -34772,7 +34772,7 @@ private fun ShiftKeyLabel(visual: KeyVisual, settings: KeyboardSettings, fontSca
  * Read in the layout callback alone, so a label that fits pays nothing.
  */
 @Stable
-internal class LabelFit {
+private class LabelFit {
     var scale by mutableFloatStateOf(1f)
         private set
     /** A size this label must not be drawn at is still laid out. */
@@ -34781,72 +34781,36 @@ internal class LabelFit {
     private var shrunkForWidth = Int.MAX_VALUE
     private var shrunkForHeight = Int.MAX_VALUE
 
-    /** The font size of the first layout, which [scale] had not touched yet. */
-    private var fullSize = Float.NaN
-
     fun onLayout(result: TextLayoutResult) {
         val room = result.layoutInput.constraints
-        val natural = result.multiParagraph
-        onLayout(
-            fontSize = result.layoutInput.style.fontSize.value,
-            maxWidth = room.maxWidth,
-            maxHeight = room.maxHeight,
-            neededWidth = if (result.didOverflowWidth) natural.intrinsics.maxIntrinsicWidth else 0f,
-            neededHeight = if (result.didOverflowHeight) natural.height else 0f,
-            overflows = result.hasVisualOverflow,
-        )
-    }
-
-    /**
-     * One layout of the label at [fontSize], in a room of [maxWidth] by
-     * [maxHeight]. [neededWidth] and [neededHeight] are what it takes the way
-     * it overflows, 0 where it does not.
-     *
-     * Goes by the size the text was laid out at and not by [scale], which is
-     * only what the next composition will ask for. A split board can measure a
-     * key twice before that comes, narrow and then at its own width, and a
-     * scale put back to the one the text still has composes nothing and lays
-     * nothing out: a label left [pending] then stayed blank until the key was
-     * pressed (#1973).
-     */
-    fun onLayout(
-        fontSize: Float,
-        maxWidth: Int,
-        maxHeight: Int,
-        neededWidth: Float,
-        neededHeight: Float,
-        overflows: Boolean,
-    ) {
-        if (fullSize.isNaN()) fullSize = fontSize
-        val laidOut = if (fullSize > 0f) fontSize / fullSize else 1f
-        if (scale < 1f && (maxWidth > shrunkForWidth || maxHeight > shrunkForHeight)) {
+        if (scale < 1f && (room.maxWidth > shrunkForWidth || room.maxHeight > shrunkForHeight)) {
             scale = 1f
             shrunkForWidth = Int.MAX_VALUE
             shrunkForHeight = Int.MAX_VALUE
-            // Smaller than full size, so the next composition lays it out
-            // again. At full size this is the layout to judge.
-            if (laidOut < FullSizeShare) return
+            return
         }
-        if (!overflows || laidOut <= MinLabelFitScale + 0.001f) {
+        if (!result.hasVisualOverflow || scale <= MinLabelFitScale) {
             if (pending) pending = false
             return
         }
         var ratio = 1f
-        if (neededWidth > 0f) ratio = minOf(ratio, maxWidth / neededWidth)
-        if (neededHeight > 0f) ratio = minOf(ratio, maxHeight / neededHeight)
+        val natural = result.multiParagraph
+        if (result.didOverflowWidth && natural.intrinsics.maxIntrinsicWidth > 0f) {
+            ratio = minOf(ratio, room.maxWidth / natural.intrinsics.maxIntrinsicWidth)
+        }
+        if (result.didOverflowHeight && natural.height > 0f) {
+            ratio = minOf(ratio, room.maxHeight / natural.height)
+        }
         // A hair under the exact ratio, as glyph shaping does not scale quite
         // linearly; never less than the old step, so a label always settles.
-        scale = minOf(laidOut * ratio * 0.98f, laidOut - 0.02f).coerceAtLeast(MinLabelFitScale)
-        shrunkForWidth = maxWidth
-        shrunkForHeight = maxHeight
+        scale = minOf(scale * ratio * 0.98f, scale - 0.02f).coerceAtLeast(MinLabelFitScale)
+        shrunkForWidth = room.maxWidth
+        shrunkForHeight = room.maxHeight
         // This layout is the too-big one: hidden until the next, which fits
         // or is at the floor, clears it.
         pending = true
     }
 }
-
-/** Above this share of its full size a label is at full size, give or take the rounding of a font size. */
-private const val FullSizeShare = 0.995f
 
 private const val MinLabelFitScale = 0.5f
 
