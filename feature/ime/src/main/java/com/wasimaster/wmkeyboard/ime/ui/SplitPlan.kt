@@ -12,6 +12,7 @@ import com.wasimaster.wmkeyboard.core.layout.sidePadFor
 import com.wasimaster.wmkeyboard.core.settings.KeyboardSettings
 import com.wasimaster.wmkeyboard.core.settings.SplitCut
 import com.wasimaster.wmkeyboard.core.settings.SplitHalfDpRange
+import com.wasimaster.wmkeyboard.core.settings.SplitHalfUnit
 import com.wasimaster.wmkeyboard.core.settings.SplitHalfWidthRange
 import com.wasimaster.wmkeyboard.core.settings.SplitHalvesSettings
 import com.wasimaster.wmkeyboard.ime.KeyboardUiState
@@ -141,7 +142,7 @@ internal data class SplitPlan(
 }
 
 /**
- * The halves of a docked board at set widths ([SplitHalvesSettings.fixedWidth]).
+ * The halves of a docked board at set widths ([SplitHalfUnit.DP]).
  *
  * One key width serves every row of a half, so its columns line up: the
  * half's width over [leftUnits] or [rightUnits], the grid units its widest
@@ -244,7 +245,7 @@ internal fun KeyboardSettings.splitPlan(boardDp: Float, rows: List<List<Key>>, g
         halves = splitHalfScales(halves),
         // A floating panel is a few hundred dp wide itself: two set widths
         // would only close its gap.
-        fixed = if (halves.fixedWidth && !floatingKeyboard) FixedHalves.of(halves, boardDp, rows, gridWeight) else null,
+        fixed = if (halves.unit == SplitHalfUnit.DP && !floatingKeyboard) FixedHalves.of(halves, boardDp, rows, gridWeight) else null,
     )
 }
 

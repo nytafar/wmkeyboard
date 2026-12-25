@@ -372,7 +372,7 @@ internal fun Modifier.splitGapHoles(cutout: SplitGapCutout?): Modifier =
  *
  * Told from inside the layout pass too, since the flow delivers a frame later
  * and the window's insets are worked out at the end of the pass: a board that
- * lies over the app ([SplitHalvesSettings.overApp]) would otherwise make the
+ * lies over the app would otherwise make the
  * app smaller for the first frame of every showing (#1801 was the same).
  */
 @Composable

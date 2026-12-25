@@ -187,6 +187,7 @@ import com.wasimaster.wmkeyboard.core.settings.CopiedCodeChip
 import com.wasimaster.wmkeyboard.core.settings.SelectionMacroPlacement
 import com.wasimaster.wmkeyboard.core.settings.RefusedClipImage
 import com.wasimaster.wmkeyboard.core.settings.SensitiveClipHandling
+import com.wasimaster.wmkeyboard.core.settings.SplitGap
 import com.wasimaster.wmkeyboard.core.settings.activeThemeSpec
 import com.wasimaster.wmkeyboard.core.settings.keySound
 import com.wasimaster.wmkeyboard.core.theme.ThemeSpec
@@ -8894,12 +8895,12 @@ open class WMKeyboardService : InputMethodService() {
 
     /**
      * Whether the docked board lies over the app and takes no height from it
-     * ([SplitHalvesSettings.overApp]). Only while there is a gap to use the
+     * ([SplitGap.OVER_APP]). Only while there is a gap to use the
      * app through: an open panel has none, nor has the privacy shade, and the
      * extract editor covers the app.
      */
     private fun splitOverApp(): Boolean =
-        splitGapRects.isNotEmpty() && _uiState.value.settings.layoutBehavior.splitHalves.overApp &&
+        splitGapRects.isNotEmpty() && _uiState.value.settings.layoutBehavior.splitGap == SplitGap.OVER_APP &&
             !_uiState.value.resize && !privacyShade.showing && !isFullscreenMode
 
     private fun onSplitGaps(gaps: List<IntRect>, shifts: List<SplitBarShift>) {

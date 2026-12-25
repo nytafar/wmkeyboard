@@ -9,6 +9,7 @@ import com.wasimaster.wmkeyboard.core.layout.tabletGridWidth
 import com.wasimaster.wmkeyboard.core.settings.DeviceForm
 import com.wasimaster.wmkeyboard.core.settings.KeyboardSettings
 import com.wasimaster.wmkeyboard.core.settings.SplitCut
+import com.wasimaster.wmkeyboard.core.settings.SplitHalfUnit
 import com.wasimaster.wmkeyboard.core.settings.SplitHalvesSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -16,7 +17,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Halves of a set width ([SplitHalvesSettings.fixedWidth]), row by row. */
+/** Halves of a set width ([SplitHalfUnit.DP]), row by row. */
 class SplitPlanTest {
 
     /** Norwegian on a small tablet held sideways: eleven letters a row, Tab to backslash around them. */
@@ -43,7 +44,7 @@ class SplitPlanTest {
         return settings.copy(layoutBehavior = behavior).splitPlan(boardDp, tablet.rows, grid)!!
     }
 
-    private val hands = SplitHalvesSettings(cut = SplitCut.HANDS, fixedWidth = true, leftWidthDp = 300, rightWidthDp = 320)
+    private val hands = SplitHalvesSettings(cut = SplitCut.HANDS, unit = SplitHalfUnit.DP, leftWidthDp = 300, rightWidthDp = 320)
 
     /** The left half, the gap and the right half of [row] as drawn, in shares of the board. */
     private fun SplitPlan.shares(row: List<Key>, weight: Float = grid, fills: Boolean = false): Triple<Float, Float, Float> {
