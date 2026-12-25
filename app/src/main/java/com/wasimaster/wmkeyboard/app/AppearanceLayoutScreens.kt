@@ -91,6 +91,7 @@ import com.wasimaster.wmkeyboard.core.settings.autoBottomPaddingDp
 import com.wasimaster.wmkeyboard.core.settings.KeyboardAlignment
 import com.wasimaster.wmkeyboard.core.settings.FloatingDockPress
 import com.wasimaster.wmkeyboard.core.settings.SplitCut
+import com.wasimaster.wmkeyboard.core.settings.SplitHalfDpRange
 import com.wasimaster.wmkeyboard.core.settings.SplitHalfWidthRange
 import com.wasimaster.wmkeyboard.core.settings.FloatingHandlePosition
 import com.wasimaster.wmkeyboard.core.settings.floatingFor
@@ -3116,6 +3117,8 @@ internal fun LayoutOneHandedSettings(
     // What decides which rows the group holds; each row reads its own value.
     val oneHanded = settings.watch { it.oneHandedMode != OneHandedMode.OFF }
     val split = settings.watch { it.splitKeyboard }
+    val fixedHalves = settings.watch { it.layoutBehavior.splitHalves.fixedWidth }
+    val gapSeeThrough = settings.watch { it.layoutBehavior.splitGapSeeThrough }
     // Either orientation floating (#584) shows the panel's own rows.
     val floating = settings.watch { it.floatingFor(false) || it.floatingFor(true) }
     SettingsGroup(
@@ -3248,6 +3251,38 @@ internal fun LayoutOneHandedSettings(
             ) { scope.launch { repository.setSplitOnlyOnLargeScreens(it) } }
         }
         item(visible = split, level = SettingLevel.ADVANCED) {
+            ToggleSetting(
+                R.string.layout_split_fixed_title,
+                stringResource(R.string.layout_split_fixed_subtitle),
+                fixedHalves,
+                info = stringResource(R.string.layout_split_fixed_info),
+                default = SettingsDefaults.layoutBehavior.splitHalves.fixedWidth,
+            ) { scope.launch { repository.setSplitFixedWidth(it) } }
+        }
+        item(visible = split && fixedHalves, level = SettingLevel.ADVANCED) {
+            SliderSetting(
+                R.string.layout_split_left_dp_title,
+                subtitle = stringResource(R.string.layout_split_left_width_subtitle),
+                value = settings.watch { it.layoutBehavior.splitHalves.leftWidthDp }.toFloat(),
+                range = SplitHalfDpRange.first.toFloat()..SplitHalfDpRange.last.toFloat(),
+                display = { dpFormat.format(it.toInt()) },
+                info = stringResource(R.string.layout_split_half_dp_info),
+                default = SettingsDefaults.layoutBehavior.splitHalves.leftWidthDp.toFloat(),
+            ) { scope.launch { repository.setSplitLeftWidthDp(it.toInt()) } }
+        }
+        item(visible = split && fixedHalves, level = SettingLevel.ADVANCED) {
+            SliderSetting(
+                R.string.layout_split_right_dp_title,
+                subtitle = stringResource(R.string.layout_split_right_width_subtitle),
+                value = settings.watch { it.layoutBehavior.splitHalves.rightWidthDp }.toFloat(),
+                range = SplitHalfDpRange.first.toFloat()..SplitHalfDpRange.last.toFloat(),
+                display = { dpFormat.format(it.toInt()) },
+                info = stringResource(R.string.layout_split_half_dp_info),
+                default = SettingsDefaults.layoutBehavior.splitHalves.rightWidthDp.toFloat(),
+            ) { scope.launch { repository.setSplitRightWidthDp(it.toInt()) } }
+        }
+        // A floating panel still splits by these, whatever the docked halves are set to.
+        item(visible = split && (!fixedHalves || floating), level = SettingLevel.ADVANCED) {
             SliderSetting(
                 R.string.layout_split_gap_title,
                 subtitle = stringResource(R.string.layout_split_gap_subtitle),
@@ -3260,7 +3295,7 @@ internal fun LayoutOneHandedSettings(
                 default = SettingsDefaults.splitGapPercent.toFloat(),
             ) { scope.launch { repository.setSplitGapPercent(it.toInt()) } }
         }
-        item(visible = split, level = SettingLevel.ADVANCED) {
+        item(visible = split && (!fixedHalves || floating), level = SettingLevel.ADVANCED) {
             SliderSetting(
                 R.string.layout_split_left_width_title,
                 subtitle = stringResource(R.string.layout_split_left_width_subtitle),
@@ -3271,7 +3306,7 @@ internal fun LayoutOneHandedSettings(
                 default = SettingsDefaults.layoutBehavior.splitHalves.leftWidthPercent.toFloat(),
             ) { scope.launch { repository.setSplitLeftWidth(it.toInt()) } }
         }
-        item(visible = split, level = SettingLevel.ADVANCED) {
+        item(visible = split && (!fixedHalves || floating), level = SettingLevel.ADVANCED) {
             SliderSetting(
                 R.string.layout_split_right_width_title,
                 subtitle = stringResource(R.string.layout_split_right_width_subtitle),
@@ -3308,10 +3343,19 @@ internal fun LayoutOneHandedSettings(
             ToggleSetting(
                 R.string.layout_split_see_through_title,
                 stringResource(R.string.layout_split_see_through_subtitle),
-                settings.watch { it.layoutBehavior.splitGapSeeThrough },
+                gapSeeThrough,
                 info = stringResource(R.string.layout_split_see_through_info),
                 default = SettingsDefaults.layoutBehavior.splitGapSeeThrough,
             ) { scope.launch { repository.setSplitGapSeeThrough(it) } }
+        }
+        item(visible = split && gapSeeThrough, level = SettingLevel.ADVANCED) {
+            ToggleSetting(
+                R.string.layout_split_over_app_title,
+                stringResource(R.string.layout_split_over_app_subtitle),
+                settings.watch { it.layoutBehavior.splitHalves.overApp },
+                info = stringResource(R.string.layout_split_over_app_info),
+                default = SettingsDefaults.layoutBehavior.splitHalves.overApp,
+            ) { scope.launch { repository.setSplitOverApp(it) } }
         }
         // One switch per orientation (#584): each remembers its own, as the
         // toolbar tool and the dock button do for the one the phone is in.

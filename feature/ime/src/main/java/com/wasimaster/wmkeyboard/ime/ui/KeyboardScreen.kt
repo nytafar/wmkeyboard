@@ -2828,16 +2828,22 @@ private fun DockedKeyboardFrame(
     // padding between them, so the column runs through unbroken.
     val gapBridgePx = with(density) { SplitGapBridge.toPx() }
     val view = LocalView.current
-    val gapCutout = remember(gapSeeThrough, gapBridgePx, view) {
-        if (gapSeeThrough) SplitGapCutout(gapBridgePx, host = view) else null
+    val gapFoot = BoardFoot(
+        paddingPx = with(density) { (KeyRowsPadVertical + boardBottomRoom).toPx() },
+        navigationPx = navigationBarInsets().getBottom(density).toFloat(),
+    )
+    val gapCutout = remember(gapSeeThrough, gapBridgePx, view, gapFoot) {
+        if (gapSeeThrough) SplitGapCutout(gapBridgePx, host = view, foot = gapFoot) else null
     }
     val gapHoles = remember(gapCutout) { Modifier.splitGapHoles(gapCutout) }
     SplitGapReporter(gapCutout)
     // Rows left out while the app above is short of room (#1551). Not while
-    // resizing, on a television or in a settings preview.
+    // resizing, on a television or in a settings preview, nor with a split
+    // board that lies over the app and so takes no room from it.
+    val overApp = gapSeeThrough && state.settings.splitKeyboard && state.settings.layoutBehavior.splitHalves.overApp
     val appRoom = rememberAppRoomTrim(
         state,
-        allowed = resize == null && !state.television && !LocalKeyboardPreviewHost.current,
+        allowed = resize == null && !state.television && !LocalKeyboardPreviewHost.current && !overApp,
     )
     val revealingBody: @Composable ColumnScope.(KeyboardUiState) -> Unit = { bodyState ->
         CompositionLocalProvider(
@@ -22802,17 +22808,17 @@ private fun rememberKeyGrid(
     extraRow: List<Key>?,
     palette: KeyPalette,
     gridWeight: Float,
+    split: SplitPlan?,
     stretchDp: Int = 0,
 ): Pair<KeyRowVisual?, List<KeyGridBlock>> {
     val settings = state.settings
-    val split = settings.splitPlan()
     // Optional taller (or shorter) bottom row — space / enter — set independently
     // of the other keys. Ignored when the layout carries its own per-row heights,
     // so a custom layout's bottom row wins and the height is never applied twice.
     // keyRowsHeight adds the same delta so the reserved height matches.
     val bottomRowHeightDp = settings.layoutBehavior.bottomRowHeightDp
     return remember(
-        bodyRows, extraRow, layout, palette, settings, gridWeight, stretchDp,
+        bodyRows, extraRow, layout, palette, settings, gridWeight, split, stretchDp,
         state.shiftState, state.modifiers, state.effectiveEnterAction,
         // The field's own action as well as the live one: the Enter key's
         // corner draws whichever of the two its face is not (see
@@ -22845,7 +22851,7 @@ private fun rememberKeyGrid(
         val digits = extraRow?.let { row ->
             keyRowVisual(
                 row, split, row.size.toFloat(),
-                settings.numberRowHeightDp, state, palette, fontScale,
+                settings.numberRowHeightDp, state, palette, fontScale, fills = true,
             )
         }
         val heights = bodyRows.indices.map { index ->
@@ -22872,19 +22878,19 @@ private fun rememberKeyGrid(
             val plainBottom = !layout.hex && palette.honeycombPlainBottomRow && bodyRows.size > 1
             if (!plainBottom) {
                 return@remember digits to listOf(
-                    KeyGridBlock.Band(hexBandVisual(bodyRows, gridWeight, heights, settings, state, palette, fontScale)),
+                    KeyGridBlock.Band(hexBandVisual(bodyRows, gridWeight, split, heights, settings, state, palette, fontScale)),
                 )
             }
             val last = bodyRows.lastIndex
             return@remember digits to listOf(
                 KeyGridBlock.Band(
-                    hexBandVisual(bodyRows.dropLast(1), gridWeight, heights.dropLast(1), settings, state, palette, fontScale),
+                    hexBandVisual(bodyRows.dropLast(1), gridWeight, split, heights.dropLast(1), settings, state, palette, fontScale),
                 ),
                 KeyGridBlock.Row(
                     keyRowVisual(
                         bodyRows[last], split,
                         rowWeightFor(bodyRows[last], gridWeight, settings.layoutBehavior.fillRows),
-                        heights[last], state, palette, fontScale,
+                        heights[last], state, palette, fontScale, fills = settings.layoutBehavior.fillRows,
                     ),
                 ),
             )
@@ -22910,7 +22916,7 @@ private fun rememberKeyGrid(
                     keyRowVisual(
                         bodyRows[band.first], split,
                         rowWeightFor(bodyRows[band.first], gridWeight, fill),
-                        heights[band.first], state, palette, fontScale,
+                        heights[band.first], state, palette, fontScale, fills = fill,
                     ),
                 )
             } else {
@@ -22971,13 +22977,14 @@ private fun keyBandVisual(
 private fun hexBandVisual(
     rows: List<List<Key>>,
     gridWeight: Float,
+    split: SplitPlan?,
     heights: List<Int>,
     settings: KeyboardSettings,
     state: KeyboardUiState,
     palette: KeyPalette,
     fontScale: Float,
 ): KeyBandVisual {
-    val gap = settings.splitPlan()?.gapWeight(gridWeight) ?: 0f
+    val gap = split?.gapWeight(gridWeight) ?: 0f
     val board = hexBoard(
         rows,
         gridWeight,
@@ -23595,11 +23602,13 @@ private fun keyRowVisual(
     state: KeyboardUiState,
     palette: KeyPalette,
     fontScale: Float,
+    /** The row keeps no pitch with the rest of the board; see [SplitPlan.cutRow]. */
+    fills: Boolean = false,
 ): KeyRowVisual {
     val sidePad = sidePadFor(row, gridWeight)
     // Split before resolving: the cut rewrites a straddling spacebar's width and
     // blanks the left half's label, so the halves are the keys to resolve.
-    val cut = split?.cutRow(row, gridWeight) ?: SplitRow(row)
+    val cut = split?.cutRow(row, gridWeight, fills) ?: SplitRow(row)
     return KeyRowVisual(
         left = cut.left.map { keyVisual(it, state, palette, fontScale) },
         right = cut.right.map { keyVisual(it, state, palette, fontScale) },
@@ -23816,8 +23825,14 @@ private fun KeyRows(
     // `gestureEnabled` and would otherwise capture the first frame's value,
     // before the box has been measured at all.
     val rowInsetPx = with(LocalDensity.current) { KeyRowsPadHorizontal.toPx() * 2 }
+    val split = rememberSplitPlan(state, layout, gridWeight, boxSize.width - rowInsetPx)
     val keyWidth = rememberUpdatedState(
-        if (boxSize.width > 0) ((boxSize.width - rowInsetPx) / gridWeight).coerceAtLeast(0f) else 0f,
+        if (boxSize.width > 0) {
+            // The gap and narrow halves make a split board's keys narrower than its grid.
+            ((boxSize.width - rowInsetPx) / gridWeight).coerceAtLeast(0f) * (split?.keyScale(gridWeight) ?: 1f)
+        } else {
+            0f
+        },
     )
     // Smart key-hit detection: a boundary tap can be claimed by a likelier
     // neighbour. Only the letters layer, and only while the field is composing.
@@ -26214,7 +26229,6 @@ private fun KeyRows(
                     layout.flickHints, layout.shiftCornerHintMode, layout.cornerHints, layout.cornerHintSource,
                 )
                 val settings = remember(state.settings, hints) { state.settings.withLayerHints(hints) }
-                val split = settings.splitKeyboard
                 // The focused field wants a keypad, which suppresses the preview
                 // bubble unless the user opted back in.
                 val numericField = state.fieldKind.isNumericPad
@@ -26919,7 +26933,7 @@ private fun KeyGridRows(
     palette: KeyPalette,
     gridWeight: Float,
     settings: KeyboardSettings,
-    split: Boolean,
+    split: SplitPlan?,
     numericField: Boolean,
     mode: LayoutMode,
     keyPreview: KeyPreviewState,
@@ -26963,7 +26977,7 @@ private fun KeyGridRows(
     }
     val padLeft = padHeight - (stretchDp * stretchRows).dp
     val (numberRowVisual, bodyBlocks) =
-        rememberKeyGrid(gridState, layout, bodyRows, extraRow, palette, gridWeight, stretchDp)
+        rememberKeyGrid(gridState, layout, bodyRows, extraRow, palette, gridWeight, split, stretchDp)
     if (keyRects != null) keyRects.faceShapes = remember(bodyBlocks) { hexFaceShapes(bodyBlocks) }
     // Issue #649: the bottom row reaches down over this column's own
     // bottom padding and the board's room under it, so a tap under the
@@ -26986,6 +27000,7 @@ private fun KeyGridRows(
             state = gridState,
             layout = layout,
             palette = palette,
+            split = split,
             keyPreview = keyPreview,
             onKey = onKey,
             onText = onText,
@@ -26999,7 +27014,7 @@ private fun KeyGridRows(
         KeyRow(
             row = numberRowVisual,
             settings = settings,
-            split = split,
+            split = split != null,
             numericField = numericField,
             layoutId = state.layoutId,
             keyPreview = keyPreview,
@@ -27035,7 +27050,7 @@ private fun KeyGridRows(
         touchBelow = touchBelow,
         lane = lane,
         settings = settings,
-        split = split,
+        split = split != null,
         numericField = numericField,
         layoutId = state.layoutId,
         keyPreview = keyPreview,
@@ -27053,6 +27068,7 @@ private fun KeyGridRows(
             state = gridState,
             layout = layout,
             palette = palette,
+            split = split,
             keyPreview = keyPreview,
             onKey = onKey,
             onText = onText,
@@ -27346,6 +27362,7 @@ private fun ArrowKeyRow(
     state: KeyboardUiState,
     layout: KeyboardLayout,
     palette: KeyPalette,
+    split: SplitPlan?,
     keyPreview: KeyPreviewState,
     onKey: (Key) -> Unit,
     onText: (String) -> Unit,
@@ -27356,25 +27373,24 @@ private fun ArrowKeyRow(
     touchBelow: Dp = 0.dp,
 ) {
     val settings = state.settings
-    val split = settings.splitKeyboard
     val order = settings.layoutBehavior.arrowRowOrder
     // The layout's own row for this layer when it wrote one (#769), so a Word
     // left key or a second Shift can sit down here; else the four arrows.
     val authored = state.layouts.arrowRows[state.layoutMode]
     // Then the keyboard-wide row from the settings, set once for every layout.
     val custom = settings.layoutBehavior.customArrowRow
-    val row = remember(order, authored, custom, layout, palette, settings, state.shiftState, state.modifiers) {
+    val row = remember(order, authored, custom, layout, palette, settings, split, state.shiftState, state.modifiers) {
         val keys = authored ?: custom ?: order.map(::arrowRowKey)
         keyRowVisual(
-            keys, settings.splitPlan(),
+            keys, split,
             keys.sumOf { it.width.toDouble() }.toFloat(), arrowRowHeightDp(settings), state, palette,
-            layout.appearance.drawnFontScale(),
+            layout.appearance.drawnFontScale(), fills = true,
         )
     }
     KeyRow(
         row = row,
         settings = settings,
-        split = split,
+        split = split != null,
         numericField = state.fieldKind.isNumericPad,
         layoutId = state.layoutId,
         keyPreview = keyPreview,
