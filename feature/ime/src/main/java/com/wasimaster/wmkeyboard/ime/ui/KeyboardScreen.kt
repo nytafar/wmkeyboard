@@ -35094,8 +35094,8 @@ private fun KeyContent(visual: KeyVisual, settings: KeyboardSettings, contentCol
                 //
                 // Measured rather than counted: a Bengali conjunct is three
                 // UTF-16 units and one glyph, so a rule on `length` would shrink
-                // exactly the labels that never needed it. Asking the text how
-                // wide it is is script-agnostic.
+                // exactly the labels that never needed it. The text's own
+                // width is right in any script.
                 //
                 // One letter is never worth an ellipsis (#1558): a Persian ض
                 // that met a narrow key at its smallest step drew `…`, which
