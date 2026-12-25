@@ -93,14 +93,14 @@ class ShrinkToFitTest {
 
     @Test
     fun `a label with room is drawn at its own size`() {
-        show(1000)
+        show(300)
         assertEquals(text.size.width.toFloat(), drawn.width, 0.5f)
-        assertEquals(500f, drawn.center.x, 1f)
+        assertEquals(150f, drawn.center.x, 1f)
     }
 
     @Test
     fun `a label too wide for its key is drawn as wide as the key, and whole`() {
-        show(1000)
+        show(300)
         val own = drawn
         val room = (own.width * 0.7f).toInt()
         resize(room)
@@ -111,17 +111,17 @@ class ShrinkToFitTest {
 
     @Test
     fun `a label too tall for its key is drawn as tall as the key`() {
-        show(1000)
+        show(300)
         val own = drawn
         val room = (own.height * 0.7f).toInt()
-        resize(1000, room)
+        resize(300, room)
         assertEquals(room.toFloat(), drawn.height, 1f)
-        assertEquals(500f, drawn.center.x, 1f)
+        assertEquals(150f, drawn.center.x, 1f)
     }
 
     @Test
     fun `a label no key could show whole stops at half size and is cut`() {
-        show(1000)
+        show(300)
         val own = drawn
         val room = (own.width * 0.3f).toInt()
         resize(room)
@@ -133,12 +133,12 @@ class ShrinkToFitTest {
     /** The key may be measured any number of times before the next composition (#1973), and may grow back (#979). */
     @Test
     fun `the label follows its key without a composition`() {
-        show(1000)
+        show(300)
         val own = drawn
         val before = compositions
         for (share in listOf(0.6f, 0.8f, 0.4f, 0.9f)) resize((own.width * share).toInt())
         assertEquals(own.width * 0.9f, drawn.width, 1.5f)
-        resize(1000)
+        resize(300)
         assertEquals(own, drawn)
         assertEquals(before, compositions)
     }
